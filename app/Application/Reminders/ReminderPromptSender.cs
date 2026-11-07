@@ -18,7 +18,7 @@ public sealed class ReminderPromptSender(ITelegramGateway telegram, ReminderCall
         }
 
         var timezone = action.Payload.Schedule.TimeZone;
-        string text = TelegramChecks.TelegramText($"Создать напоминание?\nТекст: {action.Payload.Text}\nВремя: {action.Payload.Schedule.Moment.ToString("yyyy-MM-dd HH:mm zzz", CultureInfo.InvariantCulture)} ({timezone.Value.Id})\nПодтвердите до {timezone.ConvertInstant(action.ExpiresAt).ToString("yyyy-MM-dd HH:mm:ss zzz", CultureInfo.InvariantCulture)}. До подтверждения напоминание не создаётся.");
+        string text = TelegramChecks.TelegramText($"🔔 Создать напоминание?\n\n📝 Текст: {action.Payload.Text}\n\n🗓 Время: {action.Payload.Schedule.Moment.ToString("yyyy-MM-dd HH:mm zzz", CultureInfo.InvariantCulture)} ({timezone.Value.Id})\n\n⏳ Подтвердите до {timezone.ConvertInstant(action.ExpiresAt).ToString("yyyy-MM-dd HH:mm:ss zzz", CultureInfo.InvariantCulture)}.\nДо подтверждения напоминание не создаётся.");
         var keyboard = new TelegramInlineKeyboard(new IReadOnlyList<TelegramInlineButton>[]
         {
             new TelegramInlineButton[]

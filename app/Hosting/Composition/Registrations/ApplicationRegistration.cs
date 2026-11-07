@@ -50,6 +50,7 @@ public sealed class ApplicationRegistration(LlmSettings settings)
         services.AddScoped<ReminderConfirmationService>();
         services.AddScoped<ReminderInteractionHandler, ItmoBot.Application.Reminders.ReminderInteractionHandler>();
         services.AddScoped<ReminderPromptSender>();
+        services.AddScoped<ItmoBot.Application.Weather.WeatherSelectionHandler>();
         services.AddScoped<ProcessingNotifier>();
         services.AddSingleton<ToolSchemaValidator>();
         services.AddSingleton<AgentReplyParser>();

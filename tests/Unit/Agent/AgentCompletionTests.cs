@@ -85,6 +85,91 @@ public sealed class AgentCompletionTests
         Assert.Single(fixture.Llm.Requests[1].Messages, message => message.ToolCalls.Count == 1);
     }
 
+    [Theory]
+    [InlineData("clarify")]
+    [InlineData("repeat")]
+    [InlineData("respond")]
+    public async Task CompleteAsync_AmbiguousWeather_RequiresClarificationWithoutFurtherMcpCalls(string behavior)
+    {
+        // Arrange
+        var fixture = new AgentLoopFixture();
+        fixture.Runtime.OnCall = _ => new Result<McpToolOutput>.Success(new McpToolOutput(fixture.Json("""
+            {"status":"ambiguous","candidates":[
+              {"city":"Город","country":"Россия","country_code":"RU","admin1":"Область A"},
+              {"city":"Город","country":"Россия","country_code":"RU","admin1":"Область B"}]}
+            """), false));
+        var next = behavior == "repeat"
+            ? (LlmCompletionResult)new LlmCompletionResult.ToolCalls([fixture.Call("call_2", "get_weather", "{\"city\":\"Город, RU\"}")])
+            : fixture.Answer("Уточните область: A или B?", clarify: behavior == "clarify");
+        fixture.Replies(new LlmCompletionResult.ToolCalls([fixture.Call(name: "get_weather", arguments: "{\"city\":\"Город\"}")]), next);
+
+        // Act
+        var result = await fixture.Service.CompleteAsync(fixture.Request(), null, CancellationToken.None);
+
+        // Assert
+        Assert.Single(fixture.Runtime.Calls);
+        Assert.True(fixture.Llm.Requests[1].RequireFinalReply);
+        Assert.Empty(fixture.Llm.Requests[1].Tools);
+        var data = Assert.Single(fixture.Llm.Requests[1].Messages, message => message.Role == LlmMessageRole.Tool);
+        Assert.Contains("ambiguous", data.Content);
+        if (behavior == "clarify")
+        {
+            var success = Assert.IsType<AgentCompletionResult.Success>(result);
+            Assert.Equal("Уточните область: A или B?", success.Response.Text);
+            Assert.Equal(2, success.WeatherOptions!.Count);
+        }
+        else
+        {
+            Assert.Equal(behavior == "repeat" ? ErrorCode.InvalidArguments : ErrorCode.InvalidLlmResponse,
+                Assert.IsType<AgentCompletionResult.Failure>(result).Error.Code);
+        }
+    }
+
+    [Fact]
+    public async Task CompleteAsync_SelectedWeatherOption_ExecutesExactStoredQueryAndReturnsResultToModel()
+    {
+        // Arrange
+        var fixture = new AgentLoopFixture();
+        fixture.Runtime.OnCall = _ => new Result<McpToolOutput>.Success(new McpToolOutput(fixture.Json("""
+            {"status":"ok","city":"Сургут","country":"Россия","temperature_c":-2,
+            "weather_code":3,"wind_speed":5,"wind_unit":"km/h","observed_at":"2026-10-12T09:00:00+03:00",
+            "timezone":"Europe/Moscow","source":"open_meteo"}
+            """), false));
+        fixture.Replies(fixture.Answer("В Сургуте −2 °C. Источник: Open-Meteo."));
+        var context = new AgentTurnContext(42, 42, 10, SelectedWeatherQuery: "Сургут, Самарская область");
+
+        // Act
+        var result = await fixture.Service.CompleteAsync(fixture.Request(), context, CancellationToken.None);
+
+        // Assert
+        Assert.IsType<AgentCompletionResult.Success>(result);
+        var call = Assert.Single(fixture.Runtime.Calls);
+        Assert.Equal("Сургут, Самарская область", call.Arguments.GetProperty("city").GetString());
+        var request = Assert.Single(fixture.Llm.Requests);
+        Assert.True(request.RequireFinalReply);
+        Assert.Empty(request.Tools);
+        Assert.Contains(request.Messages, message => message.Role == LlmMessageRole.Tool && message.ToolCallId == call.Id);
+    }
+
+    [Fact]
+    public async Task CompleteAsync_SelectedWeatherOption_DoesNotAllowModelToSwitchCity()
+    {
+        // Arrange
+        var fixture = new AgentLoopFixture();
+        fixture.Runtime.OnCall = _ => new Result<McpToolOutput>.Success(new McpToolOutput(fixture.Json("{\"status\":\"not_found\"}"), false));
+        fixture.Replies(new LlmCompletionResult.ToolCalls([fixture.Call("changed_city", "get_weather", "{\"city\":\"Другой город\"}")]));
+
+        // Act
+        var result = await fixture.Service.CompleteAsync(fixture.Request(),
+            new AgentTurnContext(42, 42, 10, SelectedWeatherQuery: "Сургут, Самарская область"), CancellationToken.None);
+
+        // Assert
+        Assert.IsType<AgentCompletionResult.Failure>(result);
+        var call = Assert.Single(fixture.Runtime.Calls);
+        Assert.Equal("Сургут, Самарская область", call.Arguments.GetProperty("city").GetString());
+        Assert.True(Assert.Single(fixture.Llm.Requests).RequireFinalReply);
+    }
+
     [Fact]
     public async Task CompleteAsync_ThirdCall_IsRejectedBeforeMcpAndRecordedAsLimitExceeded()
     {

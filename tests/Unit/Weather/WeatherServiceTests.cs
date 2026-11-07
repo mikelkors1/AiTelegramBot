@@ -44,6 +44,81 @@ public sealed class WeatherServiceTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GetCurrentWeatherByCityAsync_ExactCityWithSimilarNames_PreservesRealAmbiguity(bool duplicateExact)
+    {
+        // Arrange
+        var fixtures = new WeatherFixtures();
+        var exact = fixtures.LocationNode();
+        exact["name"] = "Челябинск";
+        var similar = exact.DeepClone();
+        similar["name"] = duplicateExact ? "Челябинск" : "Челябинский";
+        similar["admin1"] = "Другая область";
+        similar["latitude"] = 42.0;
+        var locations = new JsonObject { ["results"] = new JsonArray(similar, exact) }.ToJsonString();
+        var handler = new WeatherHttpHandler((request, _) => Task.FromResult(Response(
+            request.RequestUri!.Host.StartsWith("geocoding-", StringComparison.Ordinal) ? locations : fixtures.Current())));
+        using var client = Client(handler);
+
+        // Act
+        var result = await fixtures.Service(client).GetCurrentWeatherByCityAsync("Челябинск", CancellationToken.None);
+
+        // Assert
+        if (duplicateExact)
+        {
+            Assert.Equal(2, Assert.IsType<WeatherResult.Ambiguous>(result).Candidates.Count);
+            Assert.Single(handler.Requests);
+        }
+        else
+        {
+            Assert.Equal("Челябинск", Assert.IsType<WeatherResult.Success>(result).Weather.Location.CityName);
+            Assert.Equal(2, handler.Requests.Count);
+        }
+    }
+
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(false, false, true)]
+    public async Task GetCurrentWeatherByCityAsync_DuplicateCityCoordinates_MergesOnlyNearbyRecordsInSameRegion(bool reverse, bool distant, bool differentRegion)
+    {
+        // Arrange
+        var fixtures = new WeatherFixtures();
+        var first = fixtures.LocationNode();
+        first["name"] = "Улан-Удэ";
+        first["admin1"] = "Бурятия";
+        first["latitude"] = 51.82648;
+        first["longitude"] = 107.59979;
+        var second = first.DeepClone();
+        second["latitude"] = distant ? 52.82606 : 51.82606;
+        second["longitude"] = 107.6098;
+        second["admin1"] = differentRegion ? "Другой регион" : "Бурятия";
+        var response = new JsonObject { ["results"] = reverse ? new JsonArray(second, first) : new JsonArray(first, second) }.ToJsonString();
+        var handler = new WeatherHttpHandler((request, _) => Task.FromResult(Response(
+            request.RequestUri!.Host.StartsWith("geocoding-", StringComparison.Ordinal) ? response : fixtures.Current())));
+        using var client = Client(handler);
+
+        // Act
+        var result = await fixtures.Service(client).GetCurrentWeatherByCityAsync("Улан-Удэ", CancellationToken.None);
+
+        // Assert
+        if (distant || differentRegion)
+        {
+            Assert.Equal(2, Assert.IsType<WeatherResult.Ambiguous>(result).Candidates.Count);
+            Assert.Single(handler.Requests);
+        }
+        else
+        {
+            var weather = Assert.IsType<WeatherResult.Success>(result).Weather;
+            Assert.Equal("Улан-Удэ", weather.Location.CityName);
+            Assert.Equal(51.82606, weather.Location.Coordinates.Latitude);
+            Assert.Equal(2, handler.Requests.Count);
+        }
+    }
+
+    [Theory]
     [InlineData("{}")]
     [InlineData("{\"results\":[]}")]
     public async Task GetCurrentWeatherByCityAsync_UnknownCity_DoesNotRequestForecast(string response)
@@ -137,7 +212,7 @@ public sealed class WeatherServiceTests
         Assert.Equal("Область B", Assert.IsType<WeatherResult.Success>(result).Weather.Location.AdministrativeArea!);
         var query = QueryHelpers.ParseQuery(handler.Requests[0].RequestUri!.Query);
         Assert.False(query.ContainsKey("countryCode"));
-        Assert.Equal("Тбилиси, область B", query["name"].ToString());
+        Assert.Equal("Тбилиси", query["name"].ToString());
     }
 
     [Theory]

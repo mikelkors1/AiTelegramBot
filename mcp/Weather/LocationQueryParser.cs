@@ -76,7 +76,7 @@ public sealed class LocationQueryParser
             }
 
             return new WeatherDataResult<LocationSearchQuery>.Success(new LocationSearchQuery(
-                WeatherChecks.CityQuery($"{city}, {parts[1].Trim()}"), null, WeatherChecks.GeographicName(parts[1])));
+                city, null, WeatherChecks.GeographicName(parts[1])));
         }
         catch (ArgumentException)
         {

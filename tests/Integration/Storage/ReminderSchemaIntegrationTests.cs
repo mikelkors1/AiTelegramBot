@@ -16,7 +16,7 @@ public sealed class ReminderSchemaIntegrationTests
 {
     [PostgresFact]
     [Trait("Category", "Integration")]
-    public async Task WriteToDatabase_UpgradeFromLab1_PreservesDialogueAndAppliesOnlyNewMigration()
+    public async Task WriteToDatabase_UpgradeFromLab1_PreservesDialogueAndAppliesPendingMigrations()
     {
         // Arrange
         await using var storage = new PostgresTestScope();
@@ -38,16 +38,16 @@ public sealed class ReminderSchemaIntegrationTests
         var dialogue = await repository.LoadAsync(chat, CancellationToken.None);
 
         // Assert
-        Assert.Equal(1, Assert.IsType<Result<int>.Success>(upgrade).Value);
+        Assert.Equal(new SqlMigrationCatalog().Read().Count - original.Length, Assert.IsType<Result<int>.Success>(upgrade).Value);
         Assert.Equal(0, Assert.IsType<Result<int>.Success>(repeat).Value);
         Assert.Equal(RequestChecks.Temperature(1m), Assert.IsType<Result<ConversationSnapshot>.Success>(dialogue).Value.State.Temperature);
         Assert.Equal(new[] { "Учебный вопрос", "Учебный ответ" },
             Assert.IsType<Result<ConversationSnapshot>.Success>(dialogue).Value.History.Select(message => message.Content));
         await using var tables = storage.Source.CreateCommand("""
             SELECT count(*) FROM information_schema.tables WHERE table_schema = current_schema()
-                AND table_name IN ('agent_users', 'prepared_actions', 'action_confirmations', 'reminders', 'agent_audit_events')
+                AND table_name IN ('agent_users', 'prepared_actions', 'action_confirmations', 'reminders', 'agent_audit_events', 'weather_selections')
             """);
-        Assert.Equal(5L, await tables.ExecuteScalarAsync());
+        Assert.Equal(6L, await tables.ExecuteScalarAsync());
     }
 
     [PostgresFact]

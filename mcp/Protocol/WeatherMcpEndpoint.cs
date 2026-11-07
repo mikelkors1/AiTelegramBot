@@ -50,7 +50,7 @@ public sealed class WeatherMcpEndpoint(IWeatherService weather)
         return new Tool
         {
             Name = "get_weather",
-            Description = "Текущая погода в городе по Open-Meteo, не прогноз на весь день. city — название города, при необходимости со страной/областью через запятую. При ambiguous попросите уточнение, не выбирайте первый вариант. weather_code — код условий WMO.",
+            Description = "Текущая погода в городе по Open-Meteo, не прогноз на весь день. city — название города и при необходимости ровно одно уточнение через запятую: страна (или ISO-код) либо область. Не передавайте одновременно область и страну. При ambiguous завершите ответ вопросом пользователю: покажите варианты, не угадывайте регион и не повторяйте вызов до уточнения. weather_code — код условий WMO.",
             InputSchema = Schema("""
                 {"type":"object","properties":{"city":{"type":"string","minLength":1,"maxLength":100}},"required":["city"],"additionalProperties":false}
                 """),

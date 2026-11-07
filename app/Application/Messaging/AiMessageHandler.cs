@@ -1,3 +1,4 @@
+using ItmoBot.Application.Weather;
 using ItmoBot.Application.AgentLoop;
 using ItmoBot.Application.Commands;
 using ItmoBot.Application.Conversations;
@@ -18,7 +19,7 @@ public sealed class AiMessageHandler(
     WelcomeImageSender welcomeImage,
     UserErrorPresenter errors,
     ILogger logger, AgentCommandHandler? agentCommands = null, ReminderInteractionHandler? interactions = null,
-    ReminderPromptSender? reminderPrompts = null) : IMessageHandler
+    ReminderPromptSender? reminderPrompts = null, WeatherSelectionHandler? weatherSelections = null) : IMessageHandler
 {
     public async Task<Result<bool>> HandleAsync(IncomingUpdate update, CancellationToken cancellationToken)
     {
@@ -30,6 +31,11 @@ public sealed class AiMessageHandler(
 
         try
         {
+            if (update.Callback is { } callback && callback.Data.StartsWith("weather:", StringComparison.Ordinal) && weatherSelections is not null)
+            {
+                return await weatherSelections.HandleAsync(update, cancellationToken);
+            }
+
             if (update.Callback is not null)
             {
                 return interactions is not null ? await interactions.HandleAsync(update, cancellationToken)
@@ -94,6 +100,14 @@ public sealed class AiMessageHandler(
             return sent is Result<int>.Failure failure
                 ? await ReportAsync(chatId, failure.Error, errors.Format(failure.Error), cancellationToken)
                 : new Result<bool>.Success(true);
+        }
+
+        if (reply.WeatherOptions is { Count: > 1 } options && update.OwnerId is not null && weatherSelections is not null)
+        {
+            var shown = await weatherSelections.ShowAsync(update, options, cancellationToken);
+            return shown is Result<bool>.Failure failure
+                ? await ReportAsync(chatId, failure.Error, errors.Format(failure.Error), cancellationToken)
+                : shown;
         }
 
         return await DeliverAsync(chatId, reply.Response.Text, cancellationToken);

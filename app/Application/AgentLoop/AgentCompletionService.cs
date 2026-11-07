@@ -1,3 +1,4 @@
+using ItmoBot.Application.Weather;
 using System.Text.Json;
 using ItmoBot.Application.Agent.Contracts;
 using ItmoBot.Application.Agent.Models;
@@ -70,15 +71,28 @@ public sealed class AgentCompletionService(ILlmClient llm, IMcpRuntime mcp, IAge
         var continuation = new List<LlmMessage>();
         var usedIds = new HashSet<string>();
         var usedCalls = 0;
+        bool requiresWeatherClarification = false;
+        IReadOnlyList<WeatherLocationOption>? weatherOptions = null;
         for (var round = 0; round < 3; round++)
         {
-            var next = requests.Build(request, tools, timezone, continuation);
+            bool selectedWeatherFinished = context?.SelectedWeatherQuery is not null && usedCalls > 0;
+            bool finalOnly = requiresWeatherClarification || usedCalls == 2 || selectedWeatherFinished;
+            var next = requests.Build(request, finalOnly ? [] : tools, timezone, continuation, finalOnly);
             if (!requests.Fits(next))
             {
                 return await RejectAsync(context, requestId, ErrorCode.ContextTooLarge, "Недостаточно места для инструментов и результатов. Сократите запрос или сбросьте историю.", null, false, cancellationToken);
             }
 
-            var completion = await llm.CompleteAsync(next, cancellationToken);
+            LlmCompletionResult completion;
+            if (round == 0 && context?.SelectedWeatherQuery is { } selectedQuery)
+            {
+                completion = new LlmCompletionResult.ToolCalls([new LlmToolCall("selected_weather", "get_weather",
+                    JsonSerializer.SerializeToElement(new { city = selectedQuery }))]);
+            }
+            else
+            {
+                completion = await llm.CompleteAsync(next, cancellationToken);
+            }
             if (completion is LlmCompletionResult.Failure failure)
             {
                 await audit.RecordAsync(context, requestId, AuditAction.Reject, AuditStatus.Failed, null, cancellationToken);
@@ -87,13 +101,19 @@ public sealed class AgentCompletionService(ILlmClient llm, IMcpRuntime mcp, IAge
 
             if (completion is LlmCompletionResult.Success response)
             {
-                return await FinishAsync(response.Response, context, requestId, usedCalls == 0, cancellationToken);
+                return await FinishAsync(response.Response, context, requestId, usedCalls == 0, requiresWeatherClarification, weatherOptions, cancellationToken);
             }
 
             var calls = ((LlmCompletionResult.ToolCalls)completion).Calls;
             if (calls.Count == 0 || calls.Count > 2 - usedCalls || round == 2)
             {
                 return await RejectAsync(context, requestId, ErrorCode.AgentToolLimit, "Достигнут лимит двух вызовов инструментов. Уточните запрос отдельным сообщением.", calls.FirstOrDefault(), true, cancellationToken);
+            }
+
+            if (requiresWeatherClarification || selectedWeatherFinished)
+            {
+                return await RejectAsync(context, requestId, ErrorCode.InvalidArguments,
+                    "После выбора города требуется итоговый ответ или уточнение, а не новый вызов инструмента.", calls[0], false, cancellationToken);
             }
 
             foreach (var call in calls)
@@ -136,6 +156,12 @@ public sealed class AgentCompletionService(ILlmClient llm, IMcpRuntime mcp, IAge
                     return await RejectAsync(context, requestId, ErrorCode.InvalidMcpResponse, "Инструмент вернул результат, не соответствующий схеме.", call, false, cancellationToken);
                 }
 
+                if (call.Name == "get_weather" && output.Data.GetProperty("status").GetString() == "ambiguous")
+                {
+                    requiresWeatherClarification = true;
+                    weatherOptions = new WeatherOptionsFactory().Create(output.Data);
+                }
+
                 await audit.RecordAsync(context, requestId, AuditAction.ToolCall,
                     output.IsError ? AuditStatus.Failed : AuditStatus.Succeeded, call, cancellationToken);
                 var data = JsonSerializer.Serialize(new
@@ -157,7 +183,7 @@ public sealed class AgentCompletionService(ILlmClient llm, IMcpRuntime mcp, IAge
         return value.TryGetProperty("status", out var status) && status.ValueKind == JsonValueKind.String && status.GetString() == "error";
     }
 
-    private async Task<AgentCompletionResult> FinishAsync(LlmResponse response, AgentTurnContext? context, Guid request, bool withoutTools, CancellationToken cancellationToken)
+    private async Task<AgentCompletionResult> FinishAsync(LlmResponse response, AgentTurnContext? context, Guid request, bool withoutTools, bool requiresWeatherClarification, IReadOnlyList<WeatherLocationOption>? weatherOptions, CancellationToken cancellationToken)
     {
         Result<AgentFinalReply> parsed = replies.Parse(response.Text);
         if (parsed is Result<AgentFinalReply>.Failure failure)
@@ -167,6 +193,12 @@ public sealed class AgentCompletionService(ILlmClient llm, IMcpRuntime mcp, IAge
         }
 
         var reply = ((Result<AgentFinalReply>.Success)parsed).Value;
+        if (requiresWeatherClarification && !reply.RequiresClarification)
+        {
+            return await RejectAsync(context, request, ErrorCode.InvalidLlmResponse,
+                "Модель должна запросить уточнение неоднозначного города.", null, false, cancellationToken);
+        }
+
         response = response with
         {
             Text = reply.Text
@@ -181,7 +213,7 @@ public sealed class AgentCompletionService(ILlmClient llm, IMcpRuntime mcp, IAge
             await audit.RecordAsync(context, request, clarification ? AuditAction.Clarify : AuditAction.Respond, AuditStatus.Succeeded, null, cancellationToken);
         }
 
-        return new AgentCompletionResult.Success(response);
+        return new AgentCompletionResult.Success(response, WeatherOptions: weatherOptions);
     }
 
     private async Task<AgentCompletionResult> RejectAsync(AgentTurnContext? context, Guid request, ErrorCode code,

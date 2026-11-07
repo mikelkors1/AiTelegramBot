@@ -1,3 +1,4 @@
+using ItmoBot.Application.Weather;
 using ItmoBot.Application.Agent.Models;
 using ItmoBot.Application.AgentLoop;
 using ItmoBot.Application.Conversations.Context;
@@ -14,6 +15,16 @@ internal sealed class PendingDialogueService : IDialogueService
     {
         get; set;
     }
+    public AgentTurnContext? LastContext
+    {
+        get; private set;
+    }
+
+    public IReadOnlyList<WeatherLocationOption>? WeatherOptions
+    {
+        get; set;
+    }
+
     public int Calls
     {
         get; private set;
@@ -23,9 +34,10 @@ internal sealed class PendingDialogueService : IDialogueService
     {
         cancellationToken.ThrowIfCancellationRequested();
         Calls++;
+        LastContext = context;
         var request = new PreparedLlmRequest(new LlmRequest([new LlmMessage(LlmMessageRole.User, text)], RequestChecks.Temperature(0.0m)),
             RequestChecks.PromptVersion("test"), 1, 0, 0);
         return Task.FromResult<Result<DialogueReply>>(new Result<DialogueReply>.Success(new DialogueReply(
-            new LlmResponse(RequestChecks.LlmText("Непроверенный текст модели"), RequestChecks.ModelName("test/model"), null, null), request, Action)));
+            new LlmResponse(RequestChecks.LlmText("Непроверенный текст модели"), RequestChecks.ModelName("test/model"), null, null), request, Action, WeatherOptions)));
     }
 }

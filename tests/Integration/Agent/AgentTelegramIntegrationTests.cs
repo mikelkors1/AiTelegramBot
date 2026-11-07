@@ -121,7 +121,7 @@ public sealed class AgentTelegramIntegrationTests
 
         // Assert
         Assert.All(results, result => Assert.IsType<ReminderInteractionResult.Success>(result));
-        Assert.Single(results, result => ((ReminderInteractionResult.Success)result).Reply.StartsWith("Напоминание создано", StringComparison.Ordinal));
+        Assert.Single(results, result => ((ReminderInteractionResult.Success)result).Reply.StartsWith("✅ Напоминание создано", StringComparison.Ordinal));
         Assert.Single(results, result => ((ReminderInteractionResult.Success)result).Reply.Contains("уже было создано", StringComparison.Ordinal));
         Assert.Equal(1L, await fixture.ReminderCountAsync());
     }

@@ -6,7 +6,7 @@ namespace ItmoBot.Application.Llm;
 public sealed class LlmRequest
 {
     public LlmRequest(IEnumerable<LlmMessage> messages, decimal temperature, IReadOnlyList<McpToolDefinition>? tools = null,
-        JsonElement? finalResponseSchema = null, int mandatoryMessageCount = 0, int historyMessageCount = 0)
+        JsonElement? finalResponseSchema = null, int mandatoryMessageCount = 0, int historyMessageCount = 0, bool requireFinalReply = false)
     {
         ArgumentNullException.ThrowIfNull(messages);
         var snapshot = messages.ToArray();
@@ -28,6 +28,7 @@ public sealed class LlmRequest
         Temperature = ItmoBot.Validation.RequestChecks.Temperature(temperature);
         Tools = Array.AsReadOnly((tools ?? []).ToArray());
         FinalResponseSchema = finalResponseSchema;
+        RequireFinalReply = requireFinalReply;
     }
 
     public IReadOnlyList<LlmMessage> Messages
@@ -43,6 +44,11 @@ public sealed class LlmRequest
         get;
     }
     public JsonElement? FinalResponseSchema
+    {
+        get;
+    }
+
+    public bool RequireFinalReply
     {
         get;
     }

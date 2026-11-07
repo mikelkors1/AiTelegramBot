@@ -26,6 +26,8 @@ public sealed class PostgreSqlRegistration(Settings settings)
         services.AddScoped<ConversationHistoryStore>();
         services.AddScoped<IConversationRepository, PostgresConversationRepository>();
         services.AddScoped<IAgentTransactionExecutor>(CreateAgentExecutor);
+        services.AddScoped<ItmoBot.Application.Weather.IWeatherSelectionRepository,
+            ItmoBot.Infrastructure.PostgreSql.Weather.PostgresWeatherSelectionRepository>();
         RegisterAgentStorage(services);
     }
 

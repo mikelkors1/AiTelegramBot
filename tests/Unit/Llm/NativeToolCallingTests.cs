@@ -260,7 +260,8 @@ public sealed class NativeToolCallingTests
         {
             ResponseBody = NativeResponse("submit_final_reply", "{\"action\":\"respond\",\"text\":\"Ответ\",\"reason\":\"Учебный вопрос\"}"),
         };
-        using var client = NativeClient(fixture, transport);
+        Assert.True(request.HistoryMessageCount >= 2);
+        using var client = NativeClient(fixture, transport, ExactBudget(fixture, request));
 
         // Act
         var result = await client.CompleteAsync(request, CancellationToken.None);
@@ -307,10 +308,64 @@ public sealed class NativeToolCallingTests
         Assert.Equal(continuation, request.Messages.TakeLast(2));
     }
 
-    private OpenRouterLlmClient NativeClient(AgentLoopFixture fixture, ItmoBot.Tests.TestDoubles.LlmTransport transport)
+    [Fact]
+    public async Task CompleteAsync_FinalReplyRequired_OffersOnlyLocalControlTool()
+    {
+        // Arrange
+        var fixture = new AgentLoopFixture();
+        var request = fixture.Requests.Build(fixture.Request(), [], null, [], requireFinalReply: true);
+        var transport = new ItmoBot.Tests.TestDoubles.LlmTransport
+        {
+            ResponseBody = NativeResponse("submit_final_reply", "{\"action\":\"clarify\",\"text\":\"Уточните область\",\"reason\":\"Неоднозначный город\"}"),
+        };
+        using var client = NativeClient(fixture, transport);
+
+        // Act
+        var result = await client.CompleteAsync(request, CancellationToken.None);
+
+        // Assert
+        Assert.IsType<LlmCompletionResult.Success>(result);
+        using var body = JsonDocument.Parse(transport.Body!);
+        var tool = Assert.Single(body.RootElement.GetProperty("tools").EnumerateArray());
+        Assert.Equal("submit_final_reply", tool.GetProperty("function").GetProperty("name").GetString());
+        Assert.Equal("required", body.RootElement.GetProperty("tool_choice").GetString());
+        Assert.Equal(1, transport.Calls);
+        Assert.Empty(fixture.Runtime.Calls);
+    }
+
+    private AgentRequestBuilder ExactBudget(AgentLoopFixture fixture, LlmRequest request)
+    {
+        var settings = new TestValues().Settings().Llm;
+        var parser = new AgentReplyParser(new ItmoBot.Application.Mcp.ToolSchemaValidator());
+        AgentRequestBuilder Budget(int tokens)
+        {
+            return new AgentRequestBuilder(fixture.Clock, new ItmoBot.Application.Conversations.Context.Utf8ContextTokenEstimator(),
+                new ItmoBot.Application.Conversations.Context.ContextBudget(tokens, settings.MaxOutputTokens, settings.HistoryMessageLimit), parser);
+        }
+
+        int lower = settings.MaxOutputTokens + 1;
+        int upper = settings.ContextTokenLimit;
+        Assert.True(Budget(upper).Fits(request));
+        while (lower < upper)
+        {
+            int middle = lower + (upper - lower) / 2;
+            if (Budget(middle).Fits(request))
+            {
+                upper = middle;
+            }
+            else
+            {
+                lower = middle + 1;
+            }
+        }
+
+        return Budget(lower);
+    }
+
+    private OpenRouterLlmClient NativeClient(AgentLoopFixture fixture, ItmoBot.Tests.TestDoubles.LlmTransport transport, AgentRequestBuilder? budget = null)
     {
         var settings = new TestValues().Settings(new Dictionary<string, string> { ["LLM_STRUCTURED_OUTPUT_MODE"] = "tool_compatible_json" }).Llm;
-        return new OpenRouterLlmClient(settings, new HttpClient(transport), Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance, fixture.Requests);
+        return new OpenRouterLlmClient(settings, new HttpClient(transport), Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance, budget ?? fixture.Requests);
     }
 
     private string NativeResponse(string name, string arguments, bool mixed = false)

@@ -206,7 +206,7 @@ public sealed class OpenRouterLlmClient(LlmSettings settings, HttpClient http, I
     private static bool UsesNativeDecision(LlmRequest request, LlmSettings settings)
     {
         return settings.StructuredOutputMode == LlmStructuredOutputMode.ToolCompatibleJson
-            && request.Tools.Count > 0 && request.FinalResponseSchema is not null;
+            && (request.Tools.Count > 0 || request.RequireFinalReply) && request.FinalResponseSchema is not null;
     }
 
     private static LlmRequest PrepareNativeDecision(LlmRequest request, LlmSettings settings)
@@ -219,11 +219,12 @@ public sealed class OpenRouterLlmClient(LlmSettings settings, HttpClient http, I
         var final = new McpToolDefinition("submit_final_reply",
             "Завершить обычный ответ или задать уточнение. Не использовать вместо get_weather/get_schedule/add_reminder, когда нужны внешние данные или подготовка напоминания. После результата инструмента сформулировать итог здесь. В text включить полный ответ и весь запрошенный код.",
             request.FinalResponseSchema!.Value, request.FinalResponseSchema.Value, true);
-        var instruction = new LlmMessage(LlmMessageRole.System,
-            "Сейчас обязателен нативный вызов функции. Для внешних данных выбирай соответствующий инструмент; для обычного ответа или уточнения — submit_final_reply. Не пиши вызовы функций обычным текстом. submit_final_reply не получает внешние данные и не создаёт напоминаний.");
+        var instruction = new LlmMessage(LlmMessageRole.System, request.RequireFinalReply
+            ? "Внешние вызовы завершены. Доступна только submit_final_reply: сформулируй ответ по полученным данным. Если get_weather вернул ambiguous, обязателен action=clarify с вариантами и вопросом пользователю; не выбирай город самостоятельно."
+            : "Сейчас обязателен нативный вызов функции. Для внешних данных выбирай соответствующий инструмент; для обычного ответа или уточнения — submit_final_reply. Не пиши вызовы функций обычным текстом. submit_final_reply не получает внешние данные и не создаёт напоминаний.");
         return new LlmRequest(request.Messages.Append(instruction), request.Temperature,
             request.Tools.Append(final).ToArray(), request.FinalResponseSchema,
-            request.MandatoryMessageCount, request.HistoryMessageCount);
+            request.MandatoryMessageCount, request.HistoryMessageCount, request.RequireFinalReply);
     }
 
     public static HttpContent CreateContent(LlmRequest request, LlmSettings settings)

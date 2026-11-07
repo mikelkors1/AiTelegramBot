@@ -1,3 +1,4 @@
+using ItmoBot.Application.Weather;
 using ItmoBot.Application.AgentLoop;
 using ItmoBot.Application.Conversations.Context;
 using ItmoBot.Application.Llm;
@@ -60,6 +61,7 @@ public sealed class DialogueService(
             notificationId = ((Result<int>.Success)notified).Value;
 
             ItmoBot.Application.Agent.Models.PreparedAction? pending = null;
+            IReadOnlyList<WeatherLocationOption>? weatherOptions = null;
             LlmCompletionResult generated;
             if (agent is not null)
             {
@@ -71,6 +73,7 @@ public sealed class DialogueService(
 
                 var success = (AgentCompletionResult.Success)result;
                 pending = success.PendingAction;
+                weatherOptions = success.WeatherOptions;
                 generated = new LlmCompletionResult.Success(success.Response);
             }
             else
@@ -92,7 +95,7 @@ public sealed class DialogueService(
             completed = true;
             logger.LogInformation("Диалог завершён: промпт {Version}, оценка входа {Estimate}, сообщений истории {Included}, исключено {Removed}.",
                 prepared.PromptVersion, prepared.EstimatedInputTokens, prepared.IncludedHistoryMessages, prepared.RemovedHistoryMessages);
-            return new Result<DialogueReply>.Success(new DialogueReply(response, prepared, pending));
+            return new Result<DialogueReply>.Success(new DialogueReply(response, prepared, pending, weatherOptions));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

@@ -58,7 +58,7 @@ public sealed class ReminderConfirmationService(IPreparedActionRepository action
         if (!button.Confirm)
         {
             await AuditAsync(action, context.UpdateId, AuditStatus.Cancelled, "Пользователь отменил подготовленное напоминание.", started, cancellationToken);
-            return new ReminderInteractionResult.Success(RequestChecks.LlmText("Создание напоминания отменено."), true);
+            return new ReminderInteractionResult.Success(RequestChecks.LlmText("🗑 Создание напоминания отменено."), true);
         }
 
         var result = await runtime.ExecuteReminderAsync(action, cancellationToken);
@@ -73,8 +73,8 @@ public sealed class ReminderConfirmationService(IPreparedActionRepository action
         var reminder = saved.Value.Reminder;
         await AuditAsync(action, context.UpdateId, AuditStatus.Succeeded,
             saved.Value.Created ? "Подтверждённое напоминание создано." : "Возвращено ранее созданное напоминание без повторной записи.", started, cancellationToken);
-        var prefix = saved.Value.Created ? "Напоминание создано." : "Это напоминание уже было создано. Повторная запись не создавалась.";
-        var text = $"{prefix}\nID: {reminder.Id}\nВремя: {reminder.Payload.Schedule.Moment.ToString("yyyy-MM-dd HH:mm zzz", CultureInfo.InvariantCulture)} ({reminder.Payload.Schedule.TimeZone.Value.Id}).";
+        var prefix = saved.Value.Created ? "✅ Напоминание создано." : "ℹ️ Это напоминание уже было создано. Повторная запись не создавалась.";
+        var text = $"{prefix}\n\n📝 {reminder.Payload.Text}\n\n🗓 Время: {reminder.Payload.Schedule.Moment.ToString("yyyy-MM-dd HH:mm zzz", CultureInfo.InvariantCulture)}\n🌍 {reminder.Payload.Schedule.TimeZone.Value.Id}\n\n🆔 ID: {reminder.Id}";
         return new ReminderInteractionResult.Success(RequestChecks.LlmText(text), true);
     }
 
