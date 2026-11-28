@@ -333,6 +333,55 @@ public sealed class NativeToolCallingTests
         Assert.Empty(fixture.Runtime.Calls);
     }
 
+    [Fact]
+    public async Task RespondAsync_ExistingConversation_PreservesPreviousUserAndAssistantMessagesInHttpRequest()
+    {
+        // Arrange
+        var fixture = new AgentLoopFixture();
+        var repository = new ItmoBot.Tests.TestDoubles.FakeConversationRepository();
+        string[] questions = ["Объясни интерфейсы в C#", "Покажи пример интерфейса", "Напиши сортировку вставками на C++"];
+        string[] answers = ["Интерфейс задаёт контракт.", "Пример: interface IExample {}", "```cpp\nvoid sort() {}\n```\n" + new string('x', 1600)];
+        for (int index = 0; index < questions.Length; index++)
+        {
+            var turn = Assert.IsType<Result<ItmoBot.Application.Conversations.ConversationTurn>.Success>(
+                await repository.BeginTurnAsync(42, questions[index], CancellationToken.None)).Value;
+            await repository.CompleteTurnAsync(42, turn.Id, answers[index], CancellationToken.None);
+        }
+
+        var transport = new ItmoBot.Tests.TestDoubles.LlmTransport
+        {
+            ResponseBody = NativeResponse("submit_final_reply", "{\"action\":\"respond\",\"text\":\"Ты просил сортировку вставками на C++.\",\"reason\":\"Последний запрос из истории\"}"),
+        };
+        using var client = NativeClient(fixture, transport);
+        var parser = new AgentReplyParser(new ItmoBot.Application.Mcp.ToolSchemaValidator());
+        var agent = new AgentCompletionService(client, fixture.Runtime, new ItmoBot.Tests.TestDoubles.StubAgentUsers(),
+            fixture.Requests, new ItmoBot.Application.Mcp.ToolSchemaValidator(), fixture.Proposals, fixture.Audit,
+            fixture.Clock, parser, TimeSpan.FromMinutes(5));
+        var settings = new TestValues().Settings().Llm;
+        var context = new ItmoBot.Application.Conversations.Context.ContextBuilder(
+            new ItmoBot.Application.Conversations.Prompts.PromptCatalog([new ItmoBot.Application.Conversations.Prompts.StudyPrompt()]),
+            new ItmoBot.Application.Conversations.Context.Utf8ContextTokenEstimator(),
+            new ItmoBot.Application.Conversations.Context.ContextBudget(settings.ContextTokenLimit, settings.MaxOutputTokens, settings.HistoryMessageLimit));
+        var dialogue = new ItmoBot.Application.Conversations.DialogueService(repository, context, agent,
+            new ProcessingNotifier(new ItmoBot.Tests.TestDoubles.FakeTelegram()), Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+
+        // Act
+        var result = await dialogue.RespondAsync(42, "Что я просил в прошлом запросе?", CancellationToken.None);
+
+        // Assert
+        Assert.IsType<Result<ItmoBot.Application.Conversations.DialogueReply>.Success>(result);
+        using var body = JsonDocument.Parse(transport.Body!);
+        var messages = body.RootElement.GetProperty("messages").EnumerateArray().ToArray();
+        for (int index = 0; index < questions.Length; index++)
+        {
+            Assert.Contains(messages, message => message.GetProperty("role").GetString() == "user" && message.GetProperty("content").GetString() == questions[index]);
+            Assert.Contains(messages, message => message.GetProperty("role").GetString() == "assistant" && message.GetProperty("content").GetString() == answers[index]);
+        }
+
+        Assert.Equal(1, transport.Calls);
+        Assert.Empty(fixture.Runtime.Calls);
+    }
+
     private AgentRequestBuilder ExactBudget(AgentLoopFixture fixture, LlmRequest request)
     {
         var settings = new TestValues().Settings().Llm;

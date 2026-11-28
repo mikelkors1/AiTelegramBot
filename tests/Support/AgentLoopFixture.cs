@@ -16,7 +16,13 @@ internal sealed class AgentLoopFixture
 {
     public AgentLoopFixture(bool available = true, int retrySeconds = 600)
     {
-        var definitions = new Tool[] { ScheduleMcpEndpoint.GetTool(), WeatherMcpEndpoint.GetTool(), ReminderMcpEndpoint.GetTool() }
+        var definitions = new Tool[]
+            {
+                ScheduleMcpEndpoint.GetTool(),
+                WeatherMcpEndpoint.GetTool(),
+                ReminderMcpEndpoint.GetTool(),
+                new MaterialsMcpEndpoint(new ItmoBot.Mcp.Materials.MaterialCorpus()).DescribeTool(),
+            }
             .Select(tool => new McpToolDefinition(AgentChecks.McpToolName(tool.Name), tool.Description,
                 RequestChecks.McpObjectSchema(tool.InputSchema), RequestChecks.McpObjectSchema(tool.OutputSchema!.Value), tool.Annotations?.ReadOnlyHint == true)).ToArray();
         Runtime = new StubAgentRuntime(available ? new Result<McpCatalog>.Success(new McpCatalog(definitions, []))

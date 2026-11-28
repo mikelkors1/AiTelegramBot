@@ -25,8 +25,9 @@ public sealed class AiMessageHandlerTests
 
         // Assert
         var request = scenario.Llm.Requests[1];
-        Assert.Equal(new[] { LlmMessageRole.System, LlmMessageRole.User, LlmMessageRole.Assistant, LlmMessageRole.User }, request.Messages.Select(message => message.Role));
-        Assert.Equal(new[] { "Первый вопрос", "Ответ модели", "Второй вопрос" }, request.Messages.Skip(1).Select(message => message.Content));
+        Assert.NotNull(request.FinalResponseSchema);
+        Assert.Equal(new[] { LlmMessageRole.System, LlmMessageRole.System, LlmMessageRole.User, LlmMessageRole.Assistant, LlmMessageRole.User }, request.Messages.Select(message => message.Role));
+        Assert.Equal(new[] { "Первый вопрос", "Ответ модели", "Второй вопрос" }, request.Messages.Where(message => message.Role != LlmMessageRole.System).Select(message => message.Content));
         Assert.Equal(RequestChecks.Temperature(0.3m), request.Temperature);
         var history = await HistoryAsync(scenario);
         Assert.Equal(4, history.Count);
@@ -328,7 +329,7 @@ public sealed class AiMessageHandlerTests
         await scenario.SendAsync("Третий");
 
         // Assert
-        Assert.Equal(new[] { "Второй", "Ответ модели", "Третий" }, scenario.Llm.Requests[^1].Messages.Skip(1).Select(message => message.Content));
+        Assert.Equal(new[] { "Второй", "Ответ модели", "Третий" }, scenario.Llm.Requests[^1].Messages.Where(message => message.Role != LlmMessageRole.System).Select(message => message.Content));
         Assert.Equal(6, (await HistoryAsync(scenario)).Count);
     }
 
@@ -345,7 +346,7 @@ public sealed class AiMessageHandlerTests
         await scenario.SendAsync("Второй");
 
         // Assert
-        Assert.Equal(2, scenario.Llm.Requests[^1].Messages.Count);
+        Assert.Equal(3, scenario.Llm.Requests[^1].Messages.Count);
         Assert.Equal("Второй", scenario.Llm.Requests[^1].Messages[^1].Content);
         Assert.Equal(4, (await HistoryAsync(scenario)).Count);
         Assert.Equal(7000, (await HistoryAsync(scenario))[1].Content.Length);

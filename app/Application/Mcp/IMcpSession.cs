@@ -12,6 +12,13 @@ public interface IMcpSession : IAsyncDisposable
     Task<Result<McpCatalog>> DiscoverAsync(CancellationToken cancellationToken);
 
     Task<AgentStorageResult<ReminderCreation>> ExecuteReminderAsync(PreparedAction action, CancellationToken cancellationToken);
+    Task<Result<string>> ReadResourceAsync(string uri, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult<Result<string>>(new Result<string>.Failure(new ItmoBot.Shared.Errors.AppError(
+            ItmoBot.Shared.Errors.ErrorCode.McpUnavailable, "Ресурс недоступен.")));
+    }
+
     Task<Result<McpToolOutput>> CallReadToolAsync(LlmToolCall call, CancellationToken cancellationToken);
 
 }

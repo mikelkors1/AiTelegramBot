@@ -325,7 +325,9 @@ public sealed class BotApplicationTests
         {
             var telegram = provider.GetRequiredService<ITelegramGateway>();
             return new BotApplication(provider.GetRequiredService<IDatabase>(), telegram, logger,
-                provider.GetRequiredService<IReadinessServer>(), handler ?? new EchoHandler(telegram));
+                provider.GetRequiredService<IReadinessServer>(), handler ?? new FakeMessageHandler(() =>
+                {
+                }));
         });
         await using var serviceProvider = services.BuildServiceProvider();
         return await new BotHost(serviceProvider.GetRequiredService<IServiceScopeFactory>(), logger).RunAsync(cancellationToken);

@@ -1,3 +1,5 @@
+using ItmoBot.Application.Notifications;
+using ItmoBot.Application.Tracing;
 using ItmoBot.Application.Weather;
 using ItmoBot.Application.AgentLoop;
 using ItmoBot.Application.Commands;
@@ -19,7 +21,8 @@ public sealed class AiMessageHandler(
     WelcomeImageSender welcomeImage,
     UserErrorPresenter errors,
     ILogger logger, AgentCommandHandler? agentCommands = null, ReminderInteractionHandler? interactions = null,
-    ReminderPromptSender? reminderPrompts = null, WeatherSelectionHandler? weatherSelections = null) : IMessageHandler
+    ReminderPromptSender? reminderPrompts = null, WeatherSelectionHandler? weatherSelections = null,
+    NotificationCommands? notifications = null, TraceJournal? traces = null) : IMessageHandler
 {
     public async Task<Result<bool>> HandleAsync(IncomingUpdate update, CancellationToken cancellationToken)
     {
@@ -31,6 +34,11 @@ public sealed class AiMessageHandler(
 
         try
         {
+            if (notifications is not null && await notifications.HandleAsync(update, cancellationToken) is { } notification)
+            {
+                return notification;
+            }
+
             if (update.Callback is { } callback && callback.Data.StartsWith("weather:", StringComparison.Ordinal) && weatherSelections is not null)
             {
                 return await weatherSelections.HandleAsync(update, cancellationToken);
@@ -154,9 +162,11 @@ public sealed class AiMessageHandler(
     private async Task<Result<bool>> DeliverAsync(long chatId, string text, CancellationToken cancellationToken,
         BotMenuPage menuPage = BotMenuPage.Main)
     {
+        using var span = traces?.Start("telegram", "send_response");
         var delivered = await sender.SendAsync(chatId, text, cancellationToken, menuPage);
         if (delivered is TextDeliveryResult.Failure failure)
         {
+            span?.Fail(failure.Error.Code.ToString());
             return await ReportAsync(chatId, failure.Error, errors.DeliveryFailure(), cancellationToken);
         }
 

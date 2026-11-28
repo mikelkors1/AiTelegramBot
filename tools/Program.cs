@@ -7,6 +7,11 @@ using ItmoBot.Tools;
 
 try
 {
+    if (args.Length > 0 && args[0] == "evaluate-lab3")
+    {
+        return await new Lab3ExperimentRunner().RunAsync(args);
+    }
+
     if (args.Length > 0 && args[0] == "evaluate-routing")
     {
         return await new RoutingExperimentRunner().RunAsync(args);

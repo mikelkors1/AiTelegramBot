@@ -28,7 +28,7 @@ public sealed class WeatherMcpIntegrationTests
         var result = await client.CallToolAsync("get_weather", new Dictionary<string, object?> { ["city"] = "Тбилиси, Грузия" }, cancellationToken: timeout.Token);
 
         // Assert
-        Assert.Equal(3, tools.Count);
+        Assert.Equal(4, tools.Count);
         var tool = Assert.Single(tools, item => item.ProtocolTool.Name == "get_weather").ProtocolTool;
         Assert.False(tool.InputSchema.GetProperty("additionalProperties").GetBoolean());
         Assert.Equal("city", Assert.Single(tool.InputSchema.GetProperty("required").EnumerateArray()).GetString());
@@ -36,7 +36,7 @@ public sealed class WeatherMcpIntegrationTests
         Assert.Equal(4, tool.OutputSchema.Value.GetProperty("oneOf").GetArrayLength());
         Assert.Equal(true, tool.Annotations?.ReadOnlyHint);
         Assert.Equal(true, tool.Annotations?.OpenWorldHint);
-        Assert.Equal("schedule://current-week", Assert.Single(resources).Uri);
+        Assert.Equal("schedule://current-week", Assert.Single(resources, resource => resource.Uri == "schedule://current-week").Uri);
         Assert.False(result.IsError);
         var value = result.StructuredContent!.Value;
         Assert.Equal("ok", value.GetProperty("status").GetString());

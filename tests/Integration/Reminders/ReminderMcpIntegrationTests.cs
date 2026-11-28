@@ -30,7 +30,7 @@ public sealed class ReminderMcpIntegrationTests
             fixture.Client.CallToolAsync(fixture.Request(action), timeout.Token).AsTask());
 
         // Assert
-        Assert.Equal(3, tools.Count);
+        Assert.Equal(4, tools.Count);
         var tool = Assert.Single(tools, item => item.ProtocolTool.Name == "add_reminder").ProtocolTool;
         Assert.Equal(new[] { "remind_at", "text" }, tool.InputSchema.GetProperty("properties").EnumerateObject().Select(property => property.Name).Order());
         Assert.False(tool.Annotations!.ReadOnlyHint);

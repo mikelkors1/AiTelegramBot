@@ -1,3 +1,6 @@
+using ItmoBot.Application.Notifications;
+using ItmoBot.Application.Tracing;
+using ItmoBot.Application.Specialists;
 using ItmoBot.Application.AgentLoop;
 using ItmoBot.Application.Commands;
 using ItmoBot.Application.Conversations.Context;
@@ -18,7 +21,13 @@ public sealed class ApplicationRegistration(LlmSettings settings)
     {
         services.AddSingleton<ConversationLock>();
         services.AddScoped<IMcpRuntime, McpRuntime>();
-        services.AddScoped<IMessageHandler, AiMessageHandler>();
+        services.AddScoped<AiMessageHandler>();
+        services.AddScoped<IMessageHandler, TracedMessageHandler>();
+        services.AddScoped<TraceJournal>();
+        services.AddScoped<NotificationCommands>();
+        services.AddScoped<BriefingService>();
+        services.AddScoped<NotificationWorker>();
+        services.AddScoped<INotificationWeather, ItmoBot.Infrastructure.Weather.NotificationWeather>();
         services.AddScoped<IBotApplication, BotApplication>();
         RegisterContext(services);
         RegisterDialogue(services);
@@ -59,6 +68,12 @@ public sealed class ApplicationRegistration(LlmSettings settings)
             provider.GetRequiredService<ItmoBot.Application.Agent.Contracts.IPreparedActionRepository>(), settings.Model));
         services.AddScoped<IAgentAuditWriter, AgentAuditWriter>();
         services.AddScoped<AgentCompletionService>(CreateAgentCompletion);
+        services.AddSingleton<SpecialistPolicy>();
+        services.AddScoped<AgentRouter>();
+        services.AddScoped<ISpecialist, ScheduleAgent>();
+        services.AddScoped<ISpecialist, KnowledgeAgent>();
+        services.AddScoped<ISpecialist, LifestyleAgent>();
+        services.AddScoped<AgentSupervisor>();
         services.AddScoped<IDialogueService, DialogueService>();
         services.AddScoped<TelegramTextSender>();
     }
@@ -74,6 +89,6 @@ public sealed class ApplicationRegistration(LlmSettings settings)
             provider.GetRequiredService<IReminderProposalHandler>(),
             provider.GetRequiredService<IAgentAuditWriter>(),
             provider.GetRequiredService<TimeProvider>(),
-            provider.GetRequiredService<AgentReplyParser>(), settings.RetryWindow);
+            provider.GetRequiredService<AgentReplyParser>(), settings.RetryWindow, provider.GetRequiredService<TraceJournal>());
     }
 }

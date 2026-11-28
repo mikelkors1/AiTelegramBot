@@ -12,6 +12,19 @@ internal sealed class StubAgentRuntime(Result<McpCatalog> catalog) : IMcpRuntime
         get; set;
     }
 
+    public Func<string, Result<string>>? OnResource
+    {
+        get; set;
+    }
+
+    public Task<Result<string>> ReadResourceAsync(string uri, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var result = OnResource?.Invoke(uri) ?? new Result<string>.Failure(new ItmoBot.Shared.Errors.AppError(
+            ItmoBot.Shared.Errors.ErrorCode.McpUnavailable, "Тестовый ресурс недоступен."));
+        return Task.FromResult(result);
+    }
+
     public Task<Result<McpCatalog>> InitializeAsync(CancellationToken cancellationToken)
     {
         return GetCatalogAsync(cancellationToken);

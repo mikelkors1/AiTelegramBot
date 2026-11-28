@@ -62,7 +62,7 @@ public sealed class ScheduleMcpIntegrationTests
         var result = await client.CallToolAsync("get_schedule", new Dictionary<string, object?> { ["date"] = "2026-10-12" }, cancellationToken: timeout.Token);
 
         // Assert
-        Assert.Equal(3, tools.Count);
+        Assert.Equal(4, tools.Count);
         var tool = Assert.Single(tools, item => item.ProtocolTool.Name == "get_schedule").ProtocolTool;
         Assert.Equal("get_schedule", tool.Name);
         Assert.False(tool.InputSchema.GetProperty("additionalProperties").GetBoolean());
@@ -155,7 +155,7 @@ public sealed class ScheduleMcpIntegrationTests
         var result = await client.ReadResourceAsync("schedule://current-week", cancellationToken: timeout.Token);
 
         // Assert
-        Assert.Equal("schedule://current-week", Assert.Single(resources).Uri);
+        Assert.Equal("schedule://current-week", Assert.Single(resources, resource => resource.Uri == "schedule://current-week").Uri);
         var content = Assert.IsType<TextResourceContents>(Assert.Single(result.Contents));
         Assert.Equal("application/json", content.MimeType);
         using var document = JsonDocument.Parse(content.Text);

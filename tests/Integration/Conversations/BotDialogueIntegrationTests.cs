@@ -1,3 +1,4 @@
+using ItmoBot.Application.Llm;
 using ItmoBot.Application.Conversations;
 using ItmoBot.Shared.Results;
 using ItmoBot.Shared.Validation;
@@ -40,7 +41,7 @@ public sealed class BotDialogueIntegrationTests
         Assert.IsType<Result<bool>.Success>(continued);
         var request = Assert.Single(restarted.Llm.Requests);
         Assert.Equal(RequestChecks.Temperature(0.7m), request.Temperature);
-        Assert.Equal(new[] { "Первый вопрос", "Ответ модели", "Продолжение" }, request.Messages.Skip(1).Select(message => message.Content));
+        Assert.Equal(new[] { "Первый вопрос", "Ответ модели", "Продолжение" }, request.Messages.Where(message => message.Role != LlmMessageRole.System).Select(message => message.Content));
         Assert.DoesNotContain(request.Messages, message => message.Content == "Другой пользователь");
 
         // Act

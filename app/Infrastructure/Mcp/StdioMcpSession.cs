@@ -108,10 +108,42 @@ public sealed class StdioMcpSession(McpClient client, TimeSpan requestTimeout,
         }
     }
 
+    public async Task<Result<string>> ReadResourceAsync(string uri, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (uri is not ("schedule://current-week" or "materials://catalog"))
+        {
+            return new Result<string>.Failure(new AppError(ErrorCode.Unauthorized, "Чтение ресурса запрещено."));
+        }
+
+        using var timeout = new CancellationTokenSource(requestTimeout, clock);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
+        try
+        {
+            var result = await client.SendRequestAsync<ReadResourceRequestParams, ReadResourceResult>(
+                RequestMethods.ResourcesRead, new ReadResourceRequestParams { Uri = uri }, cancellationToken: linked.Token);
+            if (result.Contents.Count != 1 || result.Contents[0] is not TextResourceContents content
+                || content.Uri != uri || content.Text.Length > 16384)
+            {
+                return new Result<string>.Failure(new AppError(ErrorCode.InvalidMcpResponse, "Ресурс имеет некорректный формат."));
+            }
+
+            return new Result<string>.Success(content.Text);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            return new Result<string>.Failure(errors.Map(exception));
+        }
+    }
+
     public async Task<Result<McpToolOutput>> CallReadToolAsync(LlmToolCall call, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (call.Name is not ("get_weather" or "get_schedule"))
+        if (call.Name is not ("get_weather" or "get_schedule" or "search_materials"))
         {
             return new Result<McpToolOutput>.Failure(new AppError(ErrorCode.Unauthorized, "Вызов этого инструмента чтения запрещён."));
         }

@@ -20,6 +20,10 @@ public sealed class CommandReplyFormatter(string model)
             /tools — инструменты MCP
             /timezone — часовой пояс (например /timezone Europe/Moscow)
             /why — последнее решение агента
+            /city Казань, Россия — выбрать город для сводки
+            /briefing_on и /briefing_off — включить или выключить сводку
+            /notifications — настройки уведомлений
+            /trace last — этапы последнего запроса
 
             Доступные значения креативности: 0.0, 0.3, 0.7, 1.0.
             Текущий режим: {ModeName(state.Mode)}. Отправьте обычное текстовое сообщение.

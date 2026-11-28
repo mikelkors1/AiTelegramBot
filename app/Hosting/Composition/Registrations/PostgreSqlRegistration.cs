@@ -1,3 +1,7 @@
+using ItmoBot.Application.Notifications;
+using ItmoBot.Application.Tracing;
+using ItmoBot.Infrastructure.PostgreSql.Notifications;
+using ItmoBot.Infrastructure.PostgreSql.Tracing;
 using ItmoBot.Application.Agent.Contracts;
 using ItmoBot.Application.Agent;
 using ItmoBot.Application.Conversations;
@@ -28,6 +32,8 @@ public sealed class PostgreSqlRegistration(Settings settings)
         services.AddScoped<IAgentTransactionExecutor>(CreateAgentExecutor);
         services.AddScoped<ItmoBot.Application.Weather.IWeatherSelectionRepository,
             ItmoBot.Infrastructure.PostgreSql.Weather.PostgresWeatherSelectionRepository>();
+        services.AddScoped<INotificationRepository, PostgresNotificationRepository>();
+        services.AddScoped<ITraceRepository, PostgresTraceRepository>();
         RegisterAgentStorage(services);
     }
 

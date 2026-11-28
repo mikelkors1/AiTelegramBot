@@ -53,6 +53,51 @@ public sealed class McpRuntime(IMcpClient client, ILogger logger) : IMcpRuntime
         }
     }
 
+    public async Task<Result<McpCatalog>> RefreshCatalogAsync(CancellationToken cancellationToken)
+    {
+        await gate.WaitAsync(cancellationToken);
+        try
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            if (session is null)
+            {
+                return catalog;
+            }
+
+            var discovered = await session.DiscoverAsync(cancellationToken);
+            if (discovered is Result<McpCatalog>.Failure failure)
+            {
+                return await MarkUnavailableAsync(failure.Error);
+            }
+
+            catalog = discovered;
+            return catalog;
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    public async Task<Result<string>> ReadResourceAsync(string uri, CancellationToken cancellationToken)
+    {
+        await gate.WaitAsync(cancellationToken);
+        try
+        {
+            if (session is null || catalog is not Result<McpCatalog>.Success available
+                || !available.Value.Resources.Any(resource => resource.Uri == uri))
+            {
+                return new Result<string>.Failure(new AppError(ErrorCode.McpUnavailable, "Ресурс временно недоступен."));
+            }
+
+            return await session.ReadResourceAsync(uri, cancellationToken);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
     public async Task<Result<McpToolOutput>> CallReadToolAsync(LlmToolCall call, CancellationToken cancellationToken)
     {
         await gate.WaitAsync(cancellationToken);

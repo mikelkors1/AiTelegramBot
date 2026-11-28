@@ -1,3 +1,4 @@
+using System.Text.Json;
 using ItmoBot.Application.Llm;
 using ItmoBot.Shared.Errors;
 using ItmoBot.Validation;
@@ -6,6 +7,11 @@ namespace ItmoBot.Tests.TestDoubles;
 
 internal sealed class FakeLlmClient : ILlmClient
 {
+    public bool UseAgentReplies
+    {
+        get; init;
+    }
+
     public List<LlmRequest> Requests { get; } = [];
     public string Text { get; set; } = RequestChecks.LlmText("Ответ модели");
     public AppError? Error
@@ -27,7 +33,7 @@ internal sealed class FakeLlmClient : ILlmClient
         Requests.Add(request);
         if (OnComplete is not null)
         {
-            return await OnComplete(request, cancellationToken);
+            return FormatReply(await OnComplete(request, cancellationToken));
         }
 
         if (Error is not null)
@@ -35,7 +41,26 @@ internal sealed class FakeLlmClient : ILlmClient
             return new LlmCompletionResult.Failure(Error);
         }
 
-        return new LlmCompletionResult.Success(new LlmResponse(Text, RequestChecks.ModelName("qwen/qwen3.8-27b:free"), null, null));
+        return FormatReply(new LlmCompletionResult.Success(new LlmResponse(Text, RequestChecks.ModelName("qwen/qwen3.8-27b:free"), null, null)));
+    }
+
+    private LlmCompletionResult FormatReply(LlmCompletionResult result)
+    {
+        if (UseAgentReplies && result is LlmCompletionResult.Success success)
+        {
+            var text = JsonSerializer.Serialize(new
+            {
+                action = "respond",
+                text = success.Response.Text,
+                reason = "Ответ на вопрос пользователя",
+            });
+            return new LlmCompletionResult.Success(success.Response with
+            {
+                Text = text
+            });
+        }
+
+        return result;
     }
 
     public void Dispose()

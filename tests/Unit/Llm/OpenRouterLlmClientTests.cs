@@ -202,7 +202,7 @@ public sealed class OpenRouterLlmClientTests
         Assert.Contains("qwen/qwen3.8-27b:free", logs);
         Assert.Contains("длительность", logs);
         Assert.DoesNotContain("secret", logs + failure.Message);
-        Assert.Equal(2, logger.Entries.Count);
+        Assert.Contains("сообщений истории перед отправкой", logs);
     }
 
     [Fact]

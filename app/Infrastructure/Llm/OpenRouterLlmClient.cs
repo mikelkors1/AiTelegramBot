@@ -25,8 +25,11 @@ public sealed class OpenRouterLlmClient(LlmSettings settings, HttpClient http, I
         timeout.CancelAfter(settings.Timeout);
         try
         {
+            int historyBeforeHttp = request.HistoryMessageCount;
             request = PrepareNativeDecision(request, settings);
             request = requestBudget.TrimHistoryToFit(request);
+            logger.LogInformation("LLM контекст {RequestId}: сообщений истории перед отправкой {Included}, исключено при HTTP-подготовке {Removed}.",
+                requestId, request.HistoryMessageCount, historyBeforeHttp - request.HistoryMessageCount);
             if (!requestBudget.Fits(request))
             {
                 return new LlmCompletionResult.Failure(new AppError(ErrorCode.ContextTooLarge, "Недостаточно места для выбора действия."));
@@ -98,7 +101,7 @@ public sealed class OpenRouterLlmClient(LlmSettings settings, HttpClient http, I
                     return new LlmCompletionResult.Failure(new AppError(ErrorCode.InvalidLlmResponse, "Некорректное завершение ответа модели."));
                 }
 
-                return new LlmCompletionResult.Success(new LlmResponse(calls[0].Arguments.GetRawText(), settings.Model, null, null));
+                return new LlmCompletionResult.Success(new LlmResponse(calls[0].Arguments.GetRawText(), settings.Model, ((LlmCompletionResult.ToolCalls)parsed).Usage, null));
             }
         }
 
@@ -441,7 +444,7 @@ public sealed class OpenRouterLlmClient(LlmSettings settings, HttpClient http, I
         }
 
         return parsed.Select(call => call.Id).Distinct().Count() == parsed.Count
-            ? new LlmCompletionResult.ToolCalls(parsed.AsReadOnly()) : InvalidResponse();
+            ? new LlmCompletionResult.ToolCalls(parsed.AsReadOnly(), ParseUsage(root)) : InvalidResponse();
     }
 
     private static LlmTokenUsage? ParseUsage(JsonElement root)

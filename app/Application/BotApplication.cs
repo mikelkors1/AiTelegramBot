@@ -1,3 +1,4 @@
+using ItmoBot.Application.Notifications;
 using ItmoBot.Application.Health;
 using ItmoBot.Application.Messaging;
 using ItmoBot.Application.Storage;
@@ -12,7 +13,7 @@ public sealed class BotApplication(
     ITelegramGateway telegram,
     ILogger logger,
     IReadinessServer readiness,
-    IMessageHandler handler)
+    IMessageHandler handler, NotificationWorker? notifications = null)
     : IBotApplication
 {
     private const int MaximumConcurrentUpdates = 8;
@@ -39,6 +40,7 @@ public sealed class BotApplication(
     {
         using var stopping = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         Task<Result>? pollingTask = null;
+        Task? notificationTask = null;
         try
         {
             var databaseCheck = await database.CheckAsync(stopping.Token);
@@ -67,6 +69,7 @@ public sealed class BotApplication(
 
             using var serverStopped = readiness.Stopping.Register(stopping.Cancel);
             pollingTask = PollAsync(stopping.Token);
+            notificationTask = notifications?.RunAsync(stopping.Token);
             readiness.MarkPolling(pollingTask);
             return await pollingTask;
         }
@@ -90,6 +93,18 @@ public sealed class BotApplication(
             }
             finally
             {
+                if (notificationTask is not null)
+                {
+                    try
+                    {
+                        await notificationTask;
+                    }
+                    catch (OperationCanceledException) when (stopping.IsCancellationRequested)
+                    {
+                        // Normal shutdown of the periodic worker.
+                    }
+                }
+
                 using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
                 await readiness.StopAsync(timeout.Token);
             }

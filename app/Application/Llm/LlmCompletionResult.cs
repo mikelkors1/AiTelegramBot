@@ -8,7 +8,7 @@ public abstract record class LlmCompletionResult
     {
     }
 
-    public sealed record class ToolCalls(IReadOnlyList<LlmToolCall> Calls) : LlmCompletionResult;
+    public sealed record class ToolCalls(IReadOnlyList<LlmToolCall> Calls, LlmTokenUsage? Usage = null) : LlmCompletionResult;
 
     public sealed record class Success(LlmResponse Response) : LlmCompletionResult;
 

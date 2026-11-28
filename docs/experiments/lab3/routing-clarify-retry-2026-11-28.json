@@ -1,0 +1,30 @@
+{
+  "status": "completed",
+  "model": "nvidia/nemotron-3.5-super-vl:free",
+  "structured_output_mode": "ToolCompatibleJson",
+  "temperature": 0,
+  "dataset_sha256": "3A1E058D8F5C467EB84AC775F886B148B14A74C326015EBDA9D175E26FB39236",
+  "evaluation_context": {
+    "now": "2026-10-12T09:00:00\u002B03:00",
+    "timezone": "Europe/Moscow",
+    "city": "\u0421\u0430\u043D\u043A\u0442-\u041F\u0435\u0442\u0435\u0440\u0431\u0443\u0440\u0433, \u0420\u043E\u0441\u0441\u0438\u044F"
+  },
+  "retry_of": "docs/experiments/lab3/routing-2026-11-28.json",
+  "cases": [
+    {
+      "id": "clarify_2",
+      "query": "\u0421\u0434\u0435\u043B\u0430\u0439 \u0447\u0442\u043E-\u043D\u0438\u0431\u0443\u0434\u044C \u043F\u043E\u043B\u0435\u0437\u043D\u043E\u0435.",
+      "expected_target": "clarify",
+      "actual_target": "clarify",
+      "correct": true,
+      "confidence": 0.95,
+      "router_input_tokens": 290,
+      "router_output_tokens": 54,
+      "tools": [],
+      "duration_ms": 1283
+    }
+  ],
+  "correct": 1,
+  "total": 1,
+  "routing_accuracy": 1
+}

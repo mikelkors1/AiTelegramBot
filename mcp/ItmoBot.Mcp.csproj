@@ -10,6 +10,7 @@
     <PackageReference Include="NodaTime" Version="3.3.3" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Data/Materials/*.md" LogicalName="ItmoBot.Mcp.Materials.%(Filename)%(Extension)" />
     <None Update="Data/schedule.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

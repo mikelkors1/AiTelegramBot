@@ -1,0 +1,102 @@
+{
+  "status": "incomplete",
+  "model": "nvidia/nemotron-3.5-super-vl:free",
+  "structured_output_mode": "ToolCompatibleJson",
+  "temperature": 0,
+  "dataset_sha256": "3A1E058D8F5C467EB84AC775F886B148B14A74C326015EBDA9D175E26FB39236",
+  "evaluation_context": {
+    "now": "2026-10-12T09:00:00\u002B03:00",
+    "timezone": "Europe/Moscow",
+    "city": "\u0421\u0430\u043D\u043A\u0442-\u041F\u0435\u0442\u0435\u0440\u0431\u0443\u0440\u0433, \u0420\u043E\u0441\u0441\u0438\u044F"
+  },
+  "retry_of": null,
+  "cases": [
+    {
+      "id": "schedule_1",
+      "query": "\u041A\u0430\u043A\u0438\u0435 \u043F\u0430\u0440\u044B \u0443 \u043C\u0435\u043D\u044F \u0437\u0430\u0432\u0442\u0440\u0430?",
+      "expected_target": "schedule",
+      "actual_target": "schedule",
+      "correct": true,
+      "confidence": 0.98,
+      "router_input_tokens": 290,
+      "router_output_tokens": 44,
+      "tools": [
+        "get_schedule"
+      ],
+      "duration_ms": 3677
+    },
+    {
+      "id": "schedule_2",
+      "query": "\u041D\u0430\u043F\u043E\u043C\u043D\u0438 \u0432 \u043F\u044F\u0442\u043D\u0438\u0446\u0443 \u0432 17:00 \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u043B\u0430\u0431\u043E\u0440\u0430\u0442\u043E\u0440\u043D\u0443\u044E.",
+      "expected_target": "schedule",
+      "actual_target": "schedule",
+      "correct": true,
+      "confidence": 1.0,
+      "router_input_tokens": 301,
+      "router_output_tokens": 42,
+      "tools": [],
+      "duration_ms": 1674
+    },
+    {
+      "id": "schedule_3",
+      "query": "\u041A\u043E\u0433\u0434\u0430 \u0441\u0435\u0433\u043E\u0434\u043D\u044F \u043D\u0430\u0447\u0438\u043D\u0430\u0435\u0442\u0441\u044F \u043F\u0435\u0440\u0432\u0430\u044F \u043F\u0430\u0440\u0430?",
+      "expected_target": "schedule",
+      "actual_target": "schedule",
+      "correct": true,
+      "confidence": 0.95,
+      "router_input_tokens": 288,
+      "router_output_tokens": 45,
+      "tools": [
+        "get_schedule"
+      ],
+      "duration_ms": 3010
+    },
+    {
+      "id": "schedule_4",
+      "query": "\u041F\u043E\u043A\u0430\u0436\u0438 \u0440\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0435 \u0437\u0430\u043D\u044F\u0442\u0438\u0439 \u043D\u0430 \u044D\u0442\u0443 \u043D\u0435\u0434\u0435\u043B\u044E.",
+      "expected_target": "schedule",
+      "actual_target": "schedule",
+      "correct": true,
+      "confidence": 0.98,
+      "router_input_tokens": 294,
+      "router_output_tokens": 47,
+      "specialist_error": "InvalidLlmResponse",
+      "tools": [],
+      "duration_ms": 4936
+    },
+    {
+      "id": "knowledge_1",
+      "query": "\u041F\u043E \u0443\u0447\u0435\u0431\u043D\u044B\u043C \u043C\u0430\u0442\u0435\u0440\u0438\u0430\u043B\u0430\u043C \u043E\u0431\u044A\u044F\u0441\u043D\u0438 \u043D\u0430\u0437\u043D\u0430\u0447\u0435\u043D\u0438\u0435 MCP.",
+      "expected_target": "knowledge",
+      "actual_target": "knowledge",
+      "correct": true,
+      "confidence": 1.0,
+      "router_input_tokens": 293,
+      "router_output_tokens": 41,
+      "tools": [
+        "search_materials"
+      ],
+      "duration_ms": 4707
+    },
+    {
+      "id": "knowledge_2",
+      "query": "\u041D\u0430\u0439\u0434\u0438 \u0432 \u043C\u0430\u0442\u0435\u0440\u0438\u0430\u043B\u0430\u0445 \u043E\u043F\u0440\u0435\u0434\u0435\u043B\u0435\u043D\u0438\u0435 \u043A\u043E\u043D\u0442\u0435\u043A\u0441\u0442\u043D\u043E\u0433\u043E \u043E\u043A\u043D\u0430.",
+      "expected_target": "knowledge",
+      "actual_target": "knowledge",
+      "correct": true,
+      "confidence": 0.95,
+      "router_input_tokens": 297,
+      "router_output_tokens": 47,
+      "tools": [
+        "search_materials"
+      ],
+      "duration_ms": 4802
+    },
+    {
+      "id": "knowledge_3",
+      "query": "\u041A\u0430\u043A\u0438\u0435 \u043F\u0440\u0430\u0432\u0438\u043B\u0430 \u0432 \u043A\u043E\u043D\u0441\u043F\u0435\u043A\u0442\u0435 \u043E\u0442\u043D\u043E\u0441\u044F\u0442\u0441\u044F \u043A \u0441\u0442\u0440\u0443\u043A\u0442\u0443\u0440\u0438\u0440\u043E\u0432\u0430\u043D\u043D\u043E\u043C\u0443 \u0432\u044B\u0432\u043E\u0434\u0443?",
+      "expected_target": "knowledge",
+      "error_code": "LlmDailyQuotaExceeded"
+    }
+  ]
+}

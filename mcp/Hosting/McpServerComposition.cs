@@ -140,6 +140,8 @@ public sealed class McpServerComposition
 
     private void RegisterProtocol(HostApplicationBuilder builder)
     {
+        builder.Services.AddSingleton<ItmoBot.Mcp.Materials.MaterialCorpus>();
+        builder.Services.AddSingleton<MaterialsMcpEndpoint>();
         builder.Services.AddSingleton<McpRequestDispatcher>();
         builder.Services.AddOptions<McpServerOptions>().Configure<McpRequestDispatcher>((options, dispatcher) =>
         {

@@ -45,8 +45,8 @@ public sealed class AgentLoopIntegrationTests
             new AgentAuditWriter(storage.Audit, storage.Clock, NullLogger.Instance), storage.Clock,
             new AgentReplyParser(new ToolSchemaValidator()), RequestChecks.LlmRetryWindow(60));
         var dialogue = new DialogueService(storage.Storage.CreateRepository(),
-            new ContextBuilder(new PromptCatalog([new StudyPrompt()]), estimator, budget), fixture.Llm,
-            new ProcessingNotifier(telegram.Telegram), NullLogger.Instance, agent);
+            new ContextBuilder(new PromptCatalog([new StudyPrompt()]), estimator, budget), agent,
+            new ProcessingNotifier(telegram.Telegram), NullLogger.Instance);
         var handler = telegram.CreateHandler(dialogue);
 
         // Act
@@ -84,8 +84,8 @@ public sealed class AgentLoopIntegrationTests
             new ToolSchemaValidator(), new ReminderProposalHandler(storage.Actions, RequestChecks.ModelName("test/model")),
             new AgentAuditWriter(storage.Audit, storage.Clock, NullLogger.Instance), storage.Clock, new AgentReplyParser(new ToolSchemaValidator()), RequestChecks.LlmRetryWindow(60));
         var context = new ContextBuilder(new PromptCatalog([new StudyPrompt(), new TranslatePrompt(), new QuizPrompt()]), estimator, budget);
-        var dialogue = new DialogueService(storage.Storage.CreateRepository(), context, fixture.Llm,
-            new ProcessingNotifier(new FakeTelegram()), NullLogger.Instance, agent);
+        var dialogue = new DialogueService(storage.Storage.CreateRepository(), context, agent,
+            new ProcessingNotifier(new FakeTelegram()), NullLogger.Instance);
         var owner = storage.Owner();
 
         // Act

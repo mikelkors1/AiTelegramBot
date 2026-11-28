@@ -1,3 +1,4 @@
+using ItmoBot.Application.Tracing;
 using System.Globalization;
 using ItmoBot.Application.Agent.Contracts;
 using ItmoBot.Application.Agent.Models;
@@ -11,7 +12,7 @@ using ItmoBot.Validation;
 namespace ItmoBot.Application.Reminders;
 
 public sealed class ReminderConfirmationService(IPreparedActionRepository actions, IMcpRuntime runtime,
-    IAgentAuditRepository audit, TimeProvider clock, ILogger logger)
+    IAgentAuditRepository audit, TimeProvider clock, ILogger logger, TraceJournal? traces = null)
 {
     public async Task<ReminderInteractionResult> ExecuteAsync(AgentTurnContext context, ReminderButtonAction button, CancellationToken cancellationToken)
     {
@@ -61,11 +62,13 @@ public sealed class ReminderConfirmationService(IPreparedActionRepository action
             return new ReminderInteractionResult.Success(RequestChecks.LlmText("🗑 Создание напоминания отменено."), true);
         }
 
+        using var span = traces?.Start("mcp", "execute_confirmed", "add_reminder");
         var result = await runtime.ExecuteReminderAsync(action, cancellationToken);
         if (result is not AgentStorageResult<ReminderCreation>.Success saved)
         {
             var error = result is AgentStorageResult<ReminderCreation>.Failure failure ? failure.Error
                 : new AppError(ErrorCode.InvalidAgentData, "Не удалось проверить сохранённое напоминание.");
+            span?.Fail(error.Code.ToString());
             await AuditAsync(action, context.UpdateId, AuditStatus.Failed, "Создание не подтверждено результатом MCP: " + error.Code, started, cancellationToken);
             return Failure(error);
         }

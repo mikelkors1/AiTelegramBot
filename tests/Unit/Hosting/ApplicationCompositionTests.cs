@@ -33,7 +33,7 @@ public sealed class ApplicationCompositionTests
         var handler = firstScope.ServiceProvider.GetRequiredService<IMessageHandler>();
 
         // Assert
-        Assert.IsType<AiMessageHandler>(handler);
+        Assert.IsType<ItmoBot.Application.Tracing.TracedMessageHandler>(handler);
         Assert.Same(first, repeated);
         Assert.NotSame(first, second);
         Assert.Throws<InvalidOperationException>(() => host.Services.GetRequiredService<IMcpRuntime>());
